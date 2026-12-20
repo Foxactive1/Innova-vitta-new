@@ -267,16 +267,19 @@ def estatisticas_gerais():
         tzinfo=timezone.utc
     )
 
-    # PostgreSQL:
-    # date_trunc('month', timestamp)
-    #
-    # Em vez de:
-    # strftime('%Y-%m', ...)
-    #
-    mes_coluna = func.date_trunc(
-        'month',
-        Consulta.data_hora
-    ).label('mes')
+    # PostgreSQL: date_trunc('month', timestamp)
+    # SQLite (dev/CI): strftime('%Y-%m', timestamp)
+    # Sem isso, a listagem de pacientes quebra com 500 fora do PostgreSQL.
+    if db.engine.dialect.name == 'sqlite':
+        mes_coluna = func.strftime(
+            '%Y-%m',
+            Consulta.data_hora
+        ).label('mes')
+    else:
+        mes_coluna = func.date_trunc(
+            'month',
+            Consulta.data_hora
+        ).label('mes')
 
     consultas_mes = (
         db.session
