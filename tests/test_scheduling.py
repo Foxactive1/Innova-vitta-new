@@ -49,4 +49,8 @@ def test_conflict_detection_handles_overlap_and_cancelled_records():
         db.session.commit()
         assert find_consultation_conflict(doctor.id, overlapping) is None
 
+        # Remove a sessão antes do drop: no PostgreSQL ela segura locks
+        # das consultas anteriores e o DROP TABLE trava esperando.
+        db.session.remove()
         db.drop_all()
+        db.engine.dispose()
