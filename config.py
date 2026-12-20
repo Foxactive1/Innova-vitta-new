@@ -19,6 +19,21 @@ def _env_bool(name: str, default: bool = False) -> bool:
     return value.strip().lower() in {"true", "1", "t", "yes", "on"}
 
 
+def normalize_database_url(url):
+    """Força o driver psycopg (v3), único driver PostgreSQL do projeto.
+
+    URLs coladas de provedores (Neon/Render/Railway) vêm como
+    ``postgres://`` ou ``postgresql://``, que o SQLAlchemy resolveria
+    para o psycopg2 — removido dos requirements.
+    """
+    if not url:
+        return url
+    for prefix in ("postgresql+psycopg2://", "postgresql://", "postgres://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 class Config:
     DEBUG = _env_bool("DEBUG", False)
 
@@ -30,7 +45,7 @@ class Config:
     DATABASE_URL = raw_url.strip().strip('"').strip("'") if raw_url else None
 
     if DATABASE_URL:
-        SQLALCHEMY_DATABASE_URI = DATABASE_URL
+        SQLALCHEMY_DATABASE_URI = normalize_database_url(DATABASE_URL)
     else:
         SQLALCHEMY_DATABASE_URI = f"sqlite:///{BASE_DIR / 'instance' / 'clinica_vida_plus.db'}"
 

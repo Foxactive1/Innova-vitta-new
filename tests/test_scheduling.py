@@ -3,6 +3,7 @@ import os
 
 from flask import Flask
 
+from config import normalize_database_url
 from core.models import Consulta, Medico, Paciente, Tenant, db
 from core.scheduling import find_consultation_conflict
 
@@ -10,7 +11,7 @@ from core.scheduling import find_consultation_conflict
 def make_database():
     app = Flask(__name__)
     app.config.update(
-        SQLALCHEMY_DATABASE_URI=os.environ.get("TEST_DATABASE_URL", "sqlite://"),
+        SQLALCHEMY_DATABASE_URI=normalize_database_url(os.environ.get("TEST_DATABASE_URL")) or "sqlite://",
         SQLALCHEMY_TRACK_MODIFICATIONS=False,
     )
     db.init_app(app)
