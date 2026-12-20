@@ -115,24 +115,24 @@ DEBUG=True
 DATABASE_URL=sqlite:///instance/vitta.db
 ```
 
-**4. Prepare o schema e o primeiro usuário (desenvolvimento local):**
+**4. Prepare o schema e o primeiro usuário:**
 
-Para um banco novo de desenvolvimento, crie as tabelas atuais uma única vez:
-
-```bash
-flask shell
-```
-
-```python
->>> from core.models import db
->>> db.create_all()
->>> exit()
-```
-
-Como `create_all()` já cria o schema atual completo no ambiente descartável, marque a revisão incremental como aplicada para não tentar adicioná-la novamente:
+Banco novo (vazio) sobe só com migrations — a baseline
+`20261117_baseline` cria as nove tabelas clínicas legadas e a revisão
+`20261118_security_tenant` adiciona identidade, memberships, auditoria
+e `tenant_id`:
 
 ```bash
-flask --app app db stamp head
+flask --app app db upgrade
+```
+
+Banco legado que já tem as nove tabelas clínicas (sem `alembic_version`):
+marque a baseline como aplicada e só então faça o upgrade, com backup e
+homologação antes:
+
+```bash
+flask --app app db stamp 20261117_baseline
+flask --app app db upgrade
 ```
 
 Gere um hash de senha e crie o administrador persistente:
@@ -141,8 +141,6 @@ Gere um hash de senha e crie o administrador persistente:
 python -c "from werkzeug.security import generate_password_hash; print(generate_password_hash('SENHA-FORTE'))"
 flask --app app create-user --username admin --email admin@exemplo.com --role admin --password-hash 'COLE_O_HASH'
 ```
-
-Para banco legado já existente, faça backup e homologação e execute `flask --app app db upgrade`. A migration versionada pressupõe que as nove tabelas clínicas legadas já existam; ela não substitui uma baseline de banco vazio.
 
 **Não use `db.create_all()` para atualizar banco de produção.**
 
