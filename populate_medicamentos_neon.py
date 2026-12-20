@@ -120,8 +120,7 @@ def baixar_base_anvisa():
             URL_ANVISA_CSV,
             stream=True,
             timeout=120,
-            verify=False
-        )
+                    )
 
         response.raise_for_status()
 

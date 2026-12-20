@@ -40,7 +40,7 @@ def baixar_base_anvisa():
 
     print("⬇️  Baixando base oficial da ANVISA (pode demorar alguns minutos)...")
     try:
-        response = requests.get(URL_ANVISA_CSV, stream=True, timeout=120, verify=False)
+        response = requests.get(URL_ANVISA_CSV, stream=True, timeout=120)
         response.raise_for_status()
 
         with open(ARQUIVO_LOCAL, 'wb') as f:

@@ -38,16 +38,16 @@ Não coloque a senha original no repositório, em logs ou em tickets. Se a senha
 
 ## Migrações do banco
 
-O diretório `migrations/` contém a revisão incremental `20261118_security_tenant`. Ela cria as tabelas de identidade, memberships e auditoria, cria a clínica padrão (id 1), adiciona `tenant_id` às nove tabelas clínicas e associa os registros existentes à clínica padrão.
+O diretório `migrations/` contém a baseline `20261117_baseline` (as nove tabelas clínicas legadas, sem `tenant_id`) e a revisão incremental `20261118_security_tenant`, que cria as tabelas de identidade, memberships e auditoria, cria a clínica padrão (id 1), adiciona `tenant_id` às nove tabelas clínicas e associa os registros existentes à clínica padrão. Banco vazio sobe com `flask --app app db upgrade` do zero (coberto por `tests/test_migrations.py` em SQLite e PostgreSQL).
 
-**Pré-condição:** o banco já precisa conter o schema legado da aplicação. A revisão não é uma baseline para banco vazio. Antes de executar:
+**Banco legado existente** (tabelas clínicas já criadas, sem `alembic_version`): faça `flask --app app db stamp 20261117_baseline` antes do upgrade, para a baseline não tentar recriar as tabelas. Antes de executar:
 
 1. Faça backup verificável e restaure-o em staging.
 2. Compare os nomes e tipos das nove tabelas legadas com o schema esperado.
 3. Execute `flask --app app db upgrade` em staging e valide contagens, relacionamentos e consultas.
 4. Só então programe a janela de manutenção e aplique no banco de produção.
 
-Se o banco estiver vazio, primeiro gere e revise uma baseline do schema legado; não aplique esta revisão isoladamente. Não rode `flask db init` porque o diretório de migrations já está versionado. Não execute `db.create_all()` como substituto de migrations em produção.
+Não rode `flask db init` porque o diretório de migrations já está versionado. Não execute `db.create_all()` como substituto de migrations em produção.
 
 ## Atenção: registros de consulta já existentes
 

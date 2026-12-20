@@ -3,7 +3,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "20261118_security_tenant"
-down_revision = None
+down_revision = "20261117_baseline"
 branch_labels = None
 depends_on = None
 
