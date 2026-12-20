@@ -2,6 +2,7 @@ from flask import Flask, g
 import pytest
 import os
 
+from config import normalize_database_url
 from core.models import Atendimento, ClinicMembership, Paciente, Tenant, User, db
 from core.tenancy import _scope_queries_to_active_tenant  # registers ORM hooks
 from auth.permissions import role_allowed
@@ -9,7 +10,7 @@ from auth.permissions import role_allowed
 
 def test_tenant_scope_hides_records_from_other_clinics():
     app = Flask(__name__)
-    app.config.update(SQLALCHEMY_DATABASE_URI=os.environ.get("TEST_DATABASE_URL", "sqlite://"), SQLALCHEMY_TRACK_MODIFICATIONS=False)
+    app.config.update(SQLALCHEMY_DATABASE_URI=normalize_database_url(os.environ.get("TEST_DATABASE_URL")) or "sqlite://", SQLALCHEMY_TRACK_MODIFICATIONS=False)
     db.init_app(app)
     with app.app_context():
         db.create_all()

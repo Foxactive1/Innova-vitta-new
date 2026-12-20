@@ -20,6 +20,7 @@ from flask import g
 from sqlalchemy.pool import NullPool
 from werkzeug.security import generate_password_hash
 
+from config import normalize_database_url
 from core.models import (
     Atendimento,
     AuditLog,
@@ -40,7 +41,7 @@ ROLES = ["admin", "medico", "recepcao", "financeiro", "auditor"]
 
 
 def _database_uri(tmp_path):
-    return os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{tmp_path / 'vitta-test.db'}"
+    return normalize_database_url(os.environ.get("TEST_DATABASE_URL")) or f"sqlite:///{tmp_path / 'vitta-test.db'}"
 
 
 def _make_app(tmp_path, csrf=False):

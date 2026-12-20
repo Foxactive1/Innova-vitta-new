@@ -12,7 +12,7 @@ Características:
 - Fallback por nome + fabricante quando não existe número de registro
 - Trata UTF-8, UTF-8-SIG, Latin-1 e CP1252
 - Detecta automaticamente o separador
-- Compatível com Flask-SQLAlchemy + psycopg2 + Neon
+- Compatível com Flask-SQLAlchemy + psycopg + Neon
 """
 
 import os

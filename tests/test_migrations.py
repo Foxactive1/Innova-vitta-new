@@ -12,6 +12,7 @@ from flask_migrate import downgrade, upgrade
 from sqlalchemy import inspect, text
 from sqlalchemy.pool import NullPool
 
+from config import normalize_database_url
 from core.models import db
 
 
@@ -20,9 +21,9 @@ def _make_app(tmp_path):
 
     class TestConfig:
         SECRET_KEY = "test-secret-key-that-is-not-used-in-production"
-        SQLALCHEMY_DATABASE_URI = os.environ.get(
-            "TEST_DATABASE_URL", f"sqlite:///{tmp_path / 'vitta-migrations.db'}"
-        )
+        SQLALCHEMY_DATABASE_URI = normalize_database_url(
+            os.environ.get("TEST_DATABASE_URL")
+        ) or f"sqlite:///{tmp_path / 'vitta-migrations.db'}"
         SQLALCHEMY_TRACK_MODIFICATIONS = False
         SQLALCHEMY_ENGINE_OPTIONS = {"poolclass": NullPool}
         RATELIMIT_STORAGE_URI = "memory://"
