@@ -81,6 +81,16 @@ def create_app(config_object="config.Config"):
 
         return redirect(url_for("auth.login", next=request.full_path.rstrip("?")))
 
+    @app.errorhandler(PermissionError)
+    def handle_tenant_permission_error(error):
+        # Violação de isolamento multitenant (ex.: FK de outra clínica) é
+        # recusa de autorização, não erro interno: 403 sem vazar detalhe.
+        db.session.rollback()
+        app.logger.warning("Acesso entre clínicas recusado: %s", error)
+        if request.path.startswith("/api/"):
+            return jsonify({"error": "forbidden"}), 403
+        return "Acesso não permitido para esta clínica.", 403
+
     @app.after_request
     def add_security_headers(response):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
