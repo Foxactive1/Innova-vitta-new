@@ -1,7 +1,7 @@
 # InNova Vitta+ 🏥
 
 [![Python](https://img.shields.io/badge/Python-3.12-blue?style=for-the-badge&logo=python)](https://www.python.org/)
-[![Flask](https://img.shields.io/badge/Flask-2.3-green?style=for-the-badge&logo=flask)](https://flask.palletsprojects.com/)
+[![Flask](https://img.shields.io/badge/Flask-3.1-green?style=for-the-badge&logo=flask)](https://flask.palletsprojects.com/)
 [![SQLite](https://img.shields.io/badge/Database-SQLite-lightgrey?style=for-the-badge&logo=sqlite)](https://www.sqlite.org/)
 [![Bootstrap](https://img.shields.io/badge/Bootstrap-5.3-purple?style=for-the-badge&logo=bootstrap)](https://getbootstrap.com/)
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge)](LICENSE)
@@ -18,7 +18,10 @@
 - [Tecnologias](#-tecnologias)
 - [Arquitetura](#-arquitetura)
 - [Guia de Instalação](#-guia-de-instalação)
+- [Segurança](#-segurança)
+- [Testes](#-testes)
 - [Roadmap](#-roadmap)
+- [Licença](#-licença)
 - [Autor](#-autor)
 
 ---
@@ -47,9 +50,11 @@ Desenvolvido pela **InNovaIdeia Assessoria em Tecnologia**, o projeto segue boas
 
 | Camada | Tecnologia |
 |:---|:---|
-| **Backend** | Python 3.12 + Flask 2.3.3 |
+| **Backend** | Python 3.12 + Flask 3.1 |
 | **ORM** | SQLAlchemy 2.0+ |
-| **Banco de Dados** | SQLite para desenvolvimento; PostgreSQL para produção |
+| **Banco de Dados** | SQLite para desenvolvimento; PostgreSQL (psycopg v3) para produção |
+| **Migrations** | Alembic / Flask-Migrate (baseline + revisão de segurança) |
+| **CI** | GitHub Actions: suíte completa em SQLite e PostgreSQL |
 | **Frontend** | Bootstrap 5.3 + Jinja2 Templates |
 | **Utilitários** | python-dotenv, Bootstrap Icons |
 
@@ -61,24 +66,21 @@ O projeto adota o padrão **Application Factory** com *Blueprints* para cada mó
 
 ```text
 innova-vitta-new/
-├── app.py                  # Ponto de entrada — Application Factory
-├── config.py               # Configurações por ambiente (dev/prod)
+├── app.py                  # Application Factory + hooks de segurança/auditoria
+├── config.py               # Configuração por ambiente; normaliza DATABASE_URL
+├── extensions.py           # CSRF, rate limiter, login manager, migrations
+├── auth/                   # Login, RBAC deny-by-default e segurança de sessão
 ├── core/
-│   ├── models.py           # Modelos SQLAlchemy
-│   └── utils.py            # Utilitários compartilhados
-├── routes/
-│   ├── pacientes.py        # Blueprint: pacientes
-│   ├── consultas.py        # Blueprint: agendamentos
-│   ├── atendimento.py      # Blueprint: prontuário e receitas
-│   └── relatorios.py       # Blueprint: relatórios gerenciais
-├── templates/
-│   ├── base.html           # Layout principal
-│   └── ...                 # Views por módulo (Jinja2)
-├── static/
-│   ├── css/                # Estilos customizados
-│   └── js/                 # Scripts de interação
-└── instance/
-    └── vitta.db            # Banco de dados SQLite
+│   ├── models.py           # Modelos SQLAlchemy (clínicas, usuários, prontuário)
+│   ├── tenancy.py          # Isolamento multitenant no ORM
+│   ├── scheduling.py       # Conflito de agendamento
+│   └── time.py             # Fuso horário (America/Sao_Paulo ↔ UTC)
+├── routes/                 # Blueprints: pacientes, consultas, atendimentos,
+│                           # exames, médicos, receitas, relatórios, serviços
+├── migrations/             # Baseline legada + revisão de segurança/tenant
+├── templates/              # Views Jinja2 por módulo
+├── static/                 # CSS/JS
+└── tests/                  # Integração HTTP, segurança, migrations, agendamento
 ```
 
 ---
@@ -154,6 +156,34 @@ Acesse em: [http://localhost:5000](http://localhost:5000)
 
 ---
 
+## 🔒 Segurança
+
+Dado clínico é dado sensível (LGPD), então a segurança é parte do desenho, não um complemento:
+
+- **Autenticação persistente** com hash de senha (Werkzeug) e `SECRET_KEY` obrigatória, sem valor padrão — a aplicação não sobe sem ela.
+- **RBAC deny-by-default** por endpoint e método: perfis `admin`, `medico`, `recepcao`, `financeiro` e `auditor` (somente leitura); endpoint não mapeado é negado.
+- **Isolamento multitenant por clínica** no ORM: consultas são filtradas pela clínica ativa, registro de outra clínica retorna 404 e referência cruzada (FK de outra clínica) é recusada com 403.
+- **Auditoria append-only** de acessos clínicos (leitura e escrita), gravada em transação independente; eventos não podem ser alterados nem excluídos pela aplicação. Consulta em `/admin/auditoria` (admin/auditor).
+- **Rate limiting de login** (5 tentativas/minuto por usuário+IP) e **CSRF** em todos os formulários (Flask-WTF).
+- **Headers de segurança**: CSP, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e HSTS sob HTTPS; cookies de sessão `HttpOnly`, `SameSite=Lax` e `Secure` fora de desenvolvimento.
+- **Migrations versionadas** com baseline: banco vazio sobe com `flask db upgrade`; banco legado usa `stamp` da baseline antes do upgrade (ver Guia de Instalação e `HARDENING_PRODUCTION.md`).
+- **Sem segredos no repositório**: `.env`, bancos e credenciais fora do Git; downloads externos (catálogo ANVISA) com verificação TLS.
+
+**Limites declarados:** ainda não é produção clínica. Antes de dado real de pacientes faltam MFA, convite/recuperação de usuário, backup testado, validação de concorrência sob carga, homologação do upgrade no banco real e a avaliação LGPD completa. O roteiro está em `HARDENING_PRODUCTION.md`.
+
+---
+
+## 🧪 Testes
+
+```bash
+pip install -r requirements-dev.txt
+pytest -q
+```
+
+20 testes cobrindo fluxos clínicos completos via HTTP (login, RBAC dos 5 perfis, isolamento entre clínicas, conflito de agendamento, atendimento → receita → evolução, auditoria), rate limit, CSRF, migrations do zero (upgrade/downgrade) e normalização da URL do banco. O CI (GitHub Actions) roda a suíte inteira em **SQLite e PostgreSQL** a cada PR.
+
+---
+
 ## 🗺️ Roadmap
 
 - [x] Autenticação persistente com hash de senha e memberships por clínica
@@ -164,12 +194,18 @@ Acesse em: [http://localhost:5000](http://localhost:5000)
 - [ ] Sistema de notificações por SMS e E-mail
 - [ ] Dashboard avançado com Chart.js
 - [x] Testes unitários iniciais com pytest e GitHub Actions
-- [x] Integração de Flask-Migrate com migration incremental de tenant/identidade
-- [ ] Validação final dos testes SQLite/PostgreSQL no CI
+- [x] Flask-Migrate com baseline para banco vazio + revisão de tenant/identidade
+- [x] Validação final dos testes SQLite/PostgreSQL no CI (20 testes, dois jobs)
 - [ ] Validar concorrência sob carga e revisar constraints compostas/RLS
 - [ ] Homologação do upgrade no banco real e staging
 - [ ] API REST para integração com apps mobile
 - [ ] Exportação de prontuários em PDF
+
+---
+
+## 📄 Licença
+
+Distribuído sob a licença [MIT](LICENSE).
 
 ---
 
@@ -185,5 +221,5 @@ Fundador da InNovaIdeia Assessoria em Tecnologia — Franca/SP, Brasil
 
 ---
 
-> **Versão:** 1.1.0 | **Última atualização:** Novembro de 2026  
+> **Versão:** 1.2.0 | **Última atualização:** Dezembro de 2026  
 > Desenvolvido com 💙 por [InNovaIdeia](https://innovaideia-github-io.vercel.app) — Transformando ideias em soluções tecnológicas.
