@@ -17,6 +17,7 @@ os.environ.setdefault("SECRET_KEY", "test-secret-key-that-is-not-used-in-product
 
 import pytest
 from flask import g
+from sqlalchemy.pool import NullPool
 from werkzeug.security import generate_password_hash
 
 from core.models import (
@@ -53,6 +54,9 @@ def _make_app(tmp_path, csrf=False):
         WTF_CSRF_ENABLED = csrf
         TESTING = True
         SESSION_COOKIE_SECURE = False
+        # Sem pool: no PostgreSQL, conexões ociosas de requests anteriores
+        # seguram locks e o drop_all do teardown trava esperando.
+        SQLALCHEMY_ENGINE_OPTIONS = {"poolclass": NullPool}
 
     return create_app(TestConfig)
 
@@ -120,7 +124,9 @@ def seeded(tmp_path):
     yield app, ids
     with app.app_context():
         db.session.remove()
+        db.engine.dispose()
         db.drop_all()
+        db.engine.dispose()
 
 
 def _login(app, username, password=PASSWORD):
@@ -186,7 +192,9 @@ def test_csrf_protects_login_post(tmp_path):
     finally:
         with app.app_context():
             db.session.remove()
+            db.engine.dispose()
             db.drop_all()
+            db.engine.dispose()
 
 
 # ------------------------------------------------------------------ RBAC

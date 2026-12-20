@@ -31,7 +31,11 @@ def test_tenant_scope_hides_records_from_other_clinics():
                 db.session.commit()
             db.session.rollback()
 
+        # Remove a sessão antes do drop: no PostgreSQL ela segura locks
+        # das consultas anteriores e o DROP TABLE trava esperando.
+        db.session.remove()
         db.drop_all()
+        db.engine.dispose()
 
 
 def test_rbac_denies_unknown_endpoints_and_limits_auditor_to_reads():
